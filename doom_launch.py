@@ -42,8 +42,6 @@ class Database(object):
             self.parse_wad(filename, wadinfo)
             self.wads.append(wadinfo)
 
-        print(self.wads)
-
     def parse_wad(self, wad_filename, wadinfo):
         self.parse_txt_file(wad_filename, wadinfo)
         self.parse_wad_file(wad_filename, wadinfo)
@@ -232,12 +230,34 @@ class WADParser(object):
             if lump_name in lumps:
                 lump_handler(wadinfo, lumps[lump_name])
 
+    def fixup_map_title(self, value):
+        #
+        # Remove prefixes like 'level xx' or 'mapxx'. The map number is stored
+        # separately.
+        #
+        prefixes = [
+            '[Ll][Ee][Vv][Ee][Ll] [0-9]{1,2}',
+            '[Mm][Aa][Pp] ?[0-9]{1,2}',
+            '[Mm] ?[0-9]{1,2}',
+            '[0-9]{1,2}',
+            '[Ee][0-9][Mm][0-9]{1,2}',
+        ]
+
+        name = value.strip().replace('\\r', '')
+
+        for prefix in prefixes:
+            m = re.match('^{} ?[:.-]+ ?([^$]*)$'.format(prefix), name)
+            if m:
+                name = m.groups(1)[0]
+
+        return name
+
     def parse_mapinfo(self, wadinfo, data):
         for line in data.split('\n'):
             m = re.match('^map (MAP[0-9][0-9]) "([^"]*)"', line)
             if m:
                 lump_name = m.groups(1)[0]
-                title = m.groups(1)[1]
+                title = self.fixup_map_title(m.groups(1)[1])
                 wadinfo.set_map_field(lump_name, 'title', title)
 
     def parse_dehacked(self, wadinfo, data):
@@ -245,7 +265,8 @@ class WADParser(object):
             m = re.match('^HUSTR_([0-9]+) = (.*)$', line)
             if m:
                 lump_name = 'MAP{:02d}'.format(int(m.groups(1)[0], 10))
-                wadinfo.set_map_field(lump_name, 'title', m.groups(1)[1])
+                title = self.fixup_map_title(m.groups(1)[1])
+                wadinfo.set_map_field(lump_name, 'title', title)
 
     def read_entry(self, entry_offset, entry_size):
         old_offset = self.fd.tell()
