@@ -85,9 +85,7 @@ class MapInfo(object):
         self.fields['lump-name'] = lump_name
 
     def serialize(self):
-        return {
-            'fields' : self.fields,
-            }
+        return self.fields
 
     def set_field(self, key, value):
         self.fields[key] = value
@@ -100,10 +98,9 @@ class WADInfo(object):
         self.maps = {}
 
     def serialize(self):
-        return {
-            'fields' : self.fields,
-            'maps'   : self.maps,
-            }
+        d = self.fields
+        d['maps'] = self.maps
+        return d
 
     def set_field(self, key, value):
         self.fields[key] = value
