@@ -1,3 +1,6 @@
+from dateutil import parser
+import dateutil
+import datetime
 import fnmatch
 import struct
 import json
@@ -8,9 +11,10 @@ import re
 class DoomedJSONEncoder(json.JSONEncoder):
     def default(self, obj):
         if hasattr(obj, 'serialize'):
-            return self.default(obj.serialize())
+            return obj.serialize()
         else:
-            return obj
+            print("obj {}, {}".format(obj, type(obj)))
+            return super().default(obj)
 
 class Database(object):
     def __init__(self, filename):
@@ -47,8 +51,10 @@ class Database(object):
         self.parse_wad_file(wad_filename, wadinfo)
 
     def parse_txt_file(self, wad_filename, wadinfo):
+        #
         # Find the corresponding text file if it exists.
         # Check in the same directory first, then sub-directories.
+        #
         dirname, basename = os.path.split(wad_filename)
 
         txt_filename = self.find_file('{}.txt'.format(wad_filename[:-4]))
@@ -76,7 +82,7 @@ class Database(object):
 class MapInfo(object):
     def __init__(self, lump_name):
         self.fields = {}
-        self.fields['lump_name'] = lump_name
+        self.fields['lump-name'] = lump_name
 
     def serialize(self):
         return {
@@ -89,7 +95,7 @@ class MapInfo(object):
 class WADInfo(object):
     def __init__(self, wad_filename):
         self.fields = {
-            'wad_filename' : wad_filename,
+            'wad-filename' : wad_filename,
         }
         self.maps = {}
 
@@ -115,7 +121,7 @@ class WADInfo(object):
 class TXTParser(object):
     def __init__(self, filename):
         self.filename = filename
-        self.lines = open(filename, 'r').readlines()
+        self.lines = open(filename, 'r', errors='ignore').readlines()
 
     def engine_required_vanilla(self, value):
         return value.startswith('none') or value.startswith('no')
@@ -152,6 +158,14 @@ class TXTParser(object):
 
         return False
 
+    def fixup_field_release_date(self, value):
+        try:
+            date = dateutil.parser.parse(value).strftime('%Y-%m-%d')
+        except:
+            date = 'Unknown ({})'.format(value)
+
+        return date
+
     def fixup_field_engine(self, value):
         #
         # These are ordered so that if a WAD lists something like
@@ -172,23 +186,24 @@ class TXTParser(object):
         return 'unknown ({})'.format(value)
 
     def parse(self, wadinfo):
-        wadinfo.set_field('txt_filename', self.filename)
+        wadinfo.set_field('txt-filename', self.filename)
 
         keys = [
-            ('Title',                  None),
-            ('Release date',           None),
-            ('Author',                 None),
-            ('Advanced engine needed', self.fixup_field_engine),
+            ('Title',                  'title',        None),
+            ('Release date',           'release-date', self.fixup_field_release_date),
+            ('Data of release',        'release-date', self.fixup_field_release_date),
+            ('Author',                 'author',       None),
+            ('Advanced engine needed', 'engine',       self.fixup_field_engine),
             ]
 
         for line in self.lines:
-            for key, fixup in keys:
-                m = re.match('^{}[ \t]*:(.*)$'.format(key), line)
+            for txt_key, db_key, fixup in keys:
+                m = re.match('^{}[ \t]*:(.*)$'.format(txt_key), line)
                 if m:
                     value = m.groups(1)[0].strip()
                     if fixup:
                         value = fixup(value)
-                    wadinfo.set_field(key, value)
+                    wadinfo.set_field(db_key, value)
 
 class WADParser(object):
     def __init__(self, filename):
@@ -198,7 +213,7 @@ class WADParser(object):
         header = self.fd.read(12)
         wad_type, num_lumps, table_offset = struct.unpack('<4sII', header)
 
-        wadinfo.set_field('wad_type', wad_type)
+        wadinfo.set_field('wad-type', wad_type.decode('utf-8'))
 
         lump_handlers = {
             'MAPINFO'  : self.parse_mapinfo,
@@ -211,12 +226,12 @@ class WADParser(object):
             try:
                 entry_header = self.fd.read(16)
                 entry_offset, entry_size, entry_name = struct.unpack('<II8s', entry_header)
-                entry_name = entry_name.strip().strip('\x00')
+                entry_name = entry_name.decode('utf-8').strip().strip('\x00')
             except:
                 break
 
             # Read interesting lumps
-            for lump_name in lump_handlers.iterkeys():
+            for lump_name in lump_handlers.keys():
                 if entry_name == lump_name:
                     lumps[lump_name] = self.read_entry(entry_offset, entry_size)
 
@@ -253,7 +268,7 @@ class WADParser(object):
         return name
 
     def parse_mapinfo(self, wadinfo, data):
-        for line in data.split('\n'):
+        for line in data.decode('utf-8').split('\n'):
             m = re.match('^map (MAP[0-9][0-9]) "([^"]*)"', line)
             if m:
                 lump_name = m.groups(1)[0]
@@ -261,7 +276,7 @@ class WADParser(object):
                 wadinfo.set_map_field(lump_name, 'title', title)
 
     def parse_dehacked(self, wadinfo, data):
-        for line in data.split('\n'):
+        for line in data.decode('utf-8').split('\n'):
             m = re.match('^HUSTR_([0-9]+) = (.*)$', line)
             if m:
                 lump_name = 'MAP{:02d}'.format(int(m.groups(1)[0], 10))
