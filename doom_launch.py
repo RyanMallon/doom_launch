@@ -156,12 +156,25 @@ class TXTParser(object):
         return False
 
     def fixup_field_release_date(self, value):
-        try:
-            date = dateutil.parser.parse(value).strftime('%Y-%m-%d')
-        except:
-            date = 'Unknown ({})'.format(value)
+        #
+        # Only try to extract the release year since DD/MM and MM/DD are
+        # ambiguous in some cases. Year is fine grained enough.
+        #
+        year = 0
 
-        return date
+        try:
+            year = int(dateutil.parser.parse(value).strftime('%Y'), 10)
+        except:
+            m = re.search('199[3-9]', value)
+            if m:
+                year = int(m.group(0), 10)
+
+            else:
+                m = re.search('(20[0-9][0-9])', value)
+                if m:
+                    year = int(m.group(0), 10)
+
+        return year
 
     def fixup_field_engine(self, value):
         #
@@ -186,21 +199,26 @@ class TXTParser(object):
         wadinfo.set_field('txt-filename', self.filename)
 
         keys = [
-            ('Title',                  'title',        None),
-            ('Release date',           'release-date', self.fixup_field_release_date),
-            ('Data of release',        'release-date', self.fixup_field_release_date),
-            ('Author',                 'author',       None),
-            ('Advanced engine needed', 'engine',       self.fixup_field_engine),
+            ('title',                  'title',        None),
+            ('release date',           'release-date', self.fixup_field_release_date),
+            ('date of release',        'release-date', self.fixup_field_release_date),
+            ('author',                 'author',       None),
+            ('advanced engine needed', 'engine',       self.fixup_field_engine),
             ]
 
         for line in self.lines:
             for txt_key, db_key, fixup in keys:
-                m = re.match('^{}[ \t]*:(.*)$'.format(txt_key), line)
+                try:
+                    line_key, line_value = line.split(':')
+                    line_value = line_value.strip()
+                except:
+                    continue
+
+                m = re.match('^{}[ \t]+$'.format(txt_key), line_key.lower())
                 if m:
-                    value = m.groups(1)[0].strip()
                     if fixup:
-                        value = fixup(value)
-                    wadinfo.set_field(db_key, value)
+                        line_value = fixup(line_value)
+                    wadinfo.set_field(db_key, line_value)
 
 class WADParser(object):
     def __init__(self, filename):
