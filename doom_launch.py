@@ -39,16 +39,19 @@ class Database(object):
 
         return None
 
-    def parse_wad_dir(self, dirname):
-        for filename in self.find_files(dirname, '*.wad'):
-            wadinfo = WADInfo(filename)
-            print('Parsing {}'.format(filename))
-            self.parse_wad(filename, wadinfo)
-            self.wads.append(wadinfo)
+    def parse_wad(self, filename):
+        wadinfo = WADInfo(filename)
+        print('Parsing {}'.format(filename))
+        self.parse_txt_file(filename, wadinfo)
+        self.parse_wad_file(filename, wadinfo)
+        self.wads.append(wadinfo)
 
-    def parse_wad(self, wad_filename, wadinfo):
-        self.parse_txt_file(wad_filename, wadinfo)
-        self.parse_wad_file(wad_filename, wadinfo)
+    def parse_wad_dir(self, name):
+        if os.path.isfile(name):
+            self.parse_wad(name)
+        else:
+            for filename in self.find_files(name, '*.wad'):
+                self.parse_wad(filename)
 
     def parse_txt_file(self, wad_filename, wadinfo):
         #
@@ -82,7 +85,6 @@ class Database(object):
 class MapInfo(object):
     def __init__(self, lump_name):
         self.fields = {}
-        self.fields['lump-name'] = lump_name
 
     def serialize(self):
         return self.fields
@@ -232,6 +234,7 @@ class WADParser(object):
 
         lump_handlers = {
             'MAPINFO'  : self.parse_mapinfo,
+            'UMAPINFO' : self.parse_umapinfo,
             'DEHACKED' : self.parse_dehacked,
             }
         lumps = {}
@@ -288,6 +291,20 @@ class WADParser(object):
             if m:
                 lump_name = m.groups(1)[0]
                 title = self.fixup_map_title(m.groups(1)[1])
+                wadinfo.set_map_field(lump_name, 'title', title)
+
+    def parse_umapinfo(self, wadinfo, data):
+        lump_name = None
+        for line in data.decode('utf-8').split('\n'):
+            m = re.match('^MAP[ \t]+(MAP[0-9][0-9]).*$', line)
+            if m:
+                lump_name = m.groups(1)[0]
+                print("FOUND UMAPINFO: {}".format(lump_name))
+                continue
+
+            m = re.match('^[ \t]*levelname[ \t]*=[ \t]*"([^"]*)"[ \t]*', line)
+            if m:
+                title = self.fixup_map_title(m.groups(1)[0])
                 wadinfo.set_map_field(lump_name, 'title', title)
 
     def parse_dehacked(self, wadinfo, data):
