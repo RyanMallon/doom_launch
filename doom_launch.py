@@ -8,13 +8,7 @@ import sys
 import os
 import re
 
-class DoomedJSONEncoder(json.JSONEncoder):
-    def default(self, obj):
-        if hasattr(obj, 'serialize'):
-            return obj.serialize()
-        else:
-            print("obj {}, {}".format(obj, type(obj)))
-            return super().default(obj)
+from json_helper import DoomedJSONEncoder
 
 class Database(object):
     def __init__(self, filename):
@@ -162,7 +156,7 @@ class TXTParser(object):
         # Only try to extract the release year since DD/MM and MM/DD are
         # ambiguous in some cases. Year is fine grained enough.
         #
-        year = 0
+        year = None
 
         try:
             year = int(dateutil.parser.parse(value).strftime('%Y'), 10)
@@ -220,6 +214,9 @@ class TXTParser(object):
                 if m:
                     if fixup:
                         line_value = fixup(line_value)
+                        if line_value is None:
+                            continue
+
                     wadinfo.set_field(db_key, line_value)
 
 class WADParser(object):
@@ -299,7 +296,6 @@ class WADParser(object):
             m = re.match('^MAP[ \t]+(MAP[0-9][0-9]).*$', line)
             if m:
                 lump_name = m.groups(1)[0]
-                print("FOUND UMAPINFO: {}".format(lump_name))
                 continue
 
             m = re.match('^[ \t]*levelname[ \t]*=[ \t]*"([^"]*)"[ \t]*', line)

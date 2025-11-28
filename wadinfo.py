@@ -6,8 +6,10 @@ from mapinfo import MapInfo
 from parser_mapinfo import ParserMapInfo
 from parser_umapinfo import ParserUMapInfo
 from parser_dehacked import ParserDehacked
+from parser_complevel import ParserComplevel
 from txt_parser import TxtParser
-from file_utils import FileUtils
+
+import file_utils
 
 class WadInfo(object):
     def __init__(self, filename=None):
@@ -18,8 +20,10 @@ class WadInfo(object):
 
         self.title        = None
         self.author       = None
-        self.release_date = None
+        self.release_year = None
         self.engine       = None
+        self.dsda_name    = None
+        self.complevel    = None
 
         if filename:
             self.wad_dir  = os.path.dirname(filename)
@@ -32,20 +36,26 @@ class WadInfo(object):
         return {
             'wad-dir'      : self.wad_dir,
             'wad-file'     : self.wad_file,
+            'dsda-name'    : self.dsda_name,
+            'dsda-prefix'  : self.dsda_prefix,
             'title'        : self.title,
             'author'       : self.author,
-            'release-date' : self.release_date,
+            'release-year' : self.release_year,
             'engine'       : self.engine,
+            'complevel'    : self.complevel,
             'maps'         : self.maps,
         }
 
     def deserialize(self, dictionary):
-        self.wad_dir      = dictionary['wad-dir']
-        self.wad_file     = dictionary['wad-file']
-        self.title        = dictionary['title']
-        self.author       = dictionary['author']
-        self.release_date = dictionary['release-date']
-        self.engine       = dictionary['engine']
+        self.wad_dir      = dictionary.get('wad-dir')
+        self.wad_file     = dictionary.get('wad-file')
+        self.dsda_name    = dictionary.get('dsda-name')
+        self.dsda_prefix  = dictionary.get('dsda-prefix')
+        self.title        = dictionary.get('title')
+        self.author       = dictionary.get('author')
+        self.release_year = dictionary.get('release-year')
+        self.engine       = dictionary.get('engine')
+        self.complevel    = dictionary.get('complevel')
 
         self.filename = os.path.join(self.wad_dir, self.wad_file)
         for lump_name, map_dict in dictionary['maps'].items():
@@ -69,11 +79,15 @@ class WadInfo(object):
             txt_parser = TxtParser(txt_filename, self)
             txt_parser.parse()
 
+        if self.complevel is None:
+            self.guess_complevel()
+
     def parse_special_lumps(self):
         lump_parser = {
             'MAPINFO'  : ParserMapInfo,
             'UMAPINFO' : ParserUMapInfo,
             'DEHACKED' : ParserDehacked,
+            'COMPLVL'  : ParserComplevel,
             }
         lumps = {}
 
@@ -87,18 +101,32 @@ class WadInfo(object):
                     print('Warning: Failed to parse {} lump'.format(lump_name))
                     print(e)
 
+    def guess_complevel(self):
+        engine_to_complevel = {
+            'vanilla'        : 2,
+            'limit-removing' : 2,
+            'boom'           : 9,
+            'mbf'            : 11,
+            'mbf21'          : 21,
+            }
+
+        for key, value in engine_to_complevel.items():
+            if self.engine == key:
+                self.complevel = value
+                break
+                    
     def find_txt_file(self):
         #
         # Try to find the text file that corresponds to this wad.
         # First check for a .txt file in the same directory
         #
-        txt_filename = FileUtils.find_file('{}.txt'.format(self.filename[:-4]))
+        txt_filename = file_utils.find_file('{}.txt'.format(self.filename[:-4]))
         if txt_filename:
             return txt_filename
 
         # Check sub-directories
         dirname, basename = os.path.split(self.filename)
-        txt_filenames = FileUtils.find_files(dirname, '{}.txt'.format(basename[:-4]))
+        txt_filenames = file_utils.find_files(dirname, '{}.txt'.format(basename[:-4]))
         if len(txt_filenames) == 1:
             return txt_filenames[0]
 
@@ -139,3 +167,10 @@ class WadInfo(object):
 
         except:
             return None
+
+    def fullpath(self):
+        return os.path.join(self.wad_dir, self.wad_file)
+
+    def set_dsda_wad(self, dsda_wad):
+        self.dsda_name = dsda_wad.name
+        self.dsda_prefix = dsda_wad.prefix

@@ -1,3 +1,4 @@
+import dateutil
 import re
 
 class TxtParser(object):
@@ -8,8 +9,8 @@ class TxtParser(object):
     def parse(self):
         keys = [
             ('title',                  'title',        None),
-            ('release date',           'release-date', self.fixup_field_release_date),
-            ('date of release',        'release-date', self.fixup_field_release_date),
+            ('release date',           'release_year', self.fixup_field_release_year),
+            ('date of release',        'release_year', self.fixup_field_release_year),
             ('author',                 'author',       None),
             ('advanced engine needed', 'engine',       self.fixup_field_engine),
         ]
@@ -58,6 +59,12 @@ class TxtParser(object):
 
         return 'boom' in value
 
+    def engine_required_mbf21(self, value):
+        if 'mbf21' in value:
+            return True
+
+        return False
+
     def engine_required_mbf(self, value):
         if 'mbf' in value:
             return True
@@ -78,6 +85,7 @@ class TxtParser(object):
             ('vanilla',        self.engine_required_vanilla),
             ('limit-removing', self.engine_required_limit_removing),
             ('boom',           self.engine_required_boom),
+            ('mbf21',          self.engine_required_mbf21),
             ('mbf',            self.engine_required_mbf),
         ]
 
@@ -87,7 +95,7 @@ class TxtParser(object):
 
         return 'unknown ({})'.format(value)
 
-    def fixup_field_release_date(self, value):
+    def fixup_field_release_year(self, value):
         #
         # Only try to extract the release year since DD/MM and MM/DD are
         # ambiguous in some cases. Year is fine grained enough.
