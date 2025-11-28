@@ -1,0 +1,87 @@
+{
+    "wads": [
+        {
+            "wad-dir": "/local/games/doom/jumpwad",
+            "wad-file": "JUMPWAD.wad",
+            "dsda-name": null,
+            "dsda-prefix": null,
+            "title": null,
+            "author": null,
+            "release-year": null,
+            "engine": null,
+            "complevel": 11,
+            "maps": {
+                "MAP01": {
+                    "title": "Temple of the Jump God"
+                },
+                "MAP02": {
+                    "title": "Jump City"
+                },
+                "MAP03": {
+                    "title": "Inside Job"
+                },
+                "MAP04": {
+                    "title": "Unlimited Ice Cream Factory"
+                },
+                "MAP05": {
+                    "title": "It's Cold Up Here"
+                },
+                "MAP06": {
+                    "title": "There's Been a Murder"
+                },
+                "MAP07": {
+                    "title": "Bread and Bear"
+                },
+                "MAP08": {
+                    "title": "... (tonight)"
+                },
+                "MAP09": {
+                    "title": "... (tomorrow)"
+                }
+            }
+        },
+        {
+            "wad-dir": "/local/games/doom/crumpets",
+            "wad-file": "crumpets.wad",
+            "dsda-name": "crumpets",
+            "dsda-prefix": "crm",
+            "title": "Crumpets",
+            "author": "Ribbiks",
+            "release-year": 2015,
+            "engine": "boom",
+            "complevel": 9,
+            "maps": {
+                "MAP01": {
+                    "title": "Earl Grey"
+                },
+                "MAP06": {
+                    "title": "Masquerade"
+                },
+                "MAP08": {
+                    "title": "Shamu"
+                },
+                "MAP10": {
+                    "title": "Thanks For Playing!"
+                },
+                "MAP02": {
+                    "title": "Flutter"
+                },
+                "MAP04": {
+                    "title": "Bocuma"
+                },
+                "MAP05": {
+                    "title": "Mint Chocolate"
+                },
+                "MAP07": {
+                    "title": "Frog and Toad"
+                },
+                "MAP03": {
+                    "title": "Tiramisu"
+                },
+                "MAP09": {
+                    "title": "Crackerjack"
+                }
+            }
+        }
+    ]
+}
